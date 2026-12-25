@@ -29,7 +29,7 @@ def ranges(mapping):
     return out
 
 
-with open("table.xl", "w", newline="\n") as out:
+with open("src/table.xl", "w", newline="\n") as out:
     out.write("// The Unicode case mappings outside ASCII. Written by scripts/table.py.\n\n")
     out.write("/// The letters `first`, `first + step`, ... `last`, each `delta` away from its other form.\n")
     out.write("export struct CaseRange { first: u32, last: u32, step: u32, delta: i32 }\n")

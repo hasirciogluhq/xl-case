@@ -1,0 +1,135 @@
+// Names and text from one way of writing words into another.
+from "std" import String, Vec, utf8PushChar
+from "letters" import Language, codePointAt, toUpper, toLower, isUpper, isLower, isWord, isApostrophe
+
+/// How words are written.
+export enum Case {
+    Camel           // camelCase
+    Pascal          // PascalCase
+    Snake           // snake_case
+    Kebab           // kebab-case
+    Constant        // CONSTANT_CASE
+    Train           // Train-Case
+    Dot             // dot.case
+    Path            // path/case
+    Title           // Title Case
+    Sentence        // Sentence case
+}
+
+/// The words of a name or a text, as written: `parseHTTPUrl` is `parse`, `HTTP`, `Url`. A word ends before anything that is no
+/// letter or digit, before an upper case letter after a lower case one, and before the last of several upper case letters when a
+/// lower case one follows. Digits belong to the word they stand in, and so does an apostrophe between letters.
+export fn words(s: str) -> Vec<String> {
+    local out = Vec<String>()
+    local start: usize = 0          // the word is s[start..at]
+    local upper = false             // the last letter of the word, digits aside, is upper case
+    local lower = false             // it is lower case
+    local at: usize = 0
+    while at < s.len {
+        local (cp, next) = codePointAt(s, at)
+        local (after, _) = next < s.len ? codePointAt(s, next) : (0 as u32, next)
+        if !isWord(cp) && !(isApostrophe(cp) && at > start && isWord(after)) {
+            if at > start { out.push(String(s[start..at])) }
+            start = next
+            upper = false
+            lower = false
+        } else if isUpper(cp) {
+            if at > start && (lower || (upper && isLower(after))) {
+                out.push(String(s[start..at]))
+                start = at
+            }
+            upper = true
+            lower = false
+        } else if isLower(cp) {
+            upper = false
+            lower = true
+        }
+        at = next
+    }
+    if s.len > start { out.push(String(s[start..])) }
+    return out
+}
+
+/// `s` written in `to`. Apostrophes stay only in the two cases for text, Title and Sentence.
+export fn convert(s: str, to: Case) -> String {
+    return convert(s, to, Language.Any)
+}
+
+/// `convert` with the rules of a language: in Turkish `istanbul` is `İstanbul` and `ISPARTA` is `Isparta`.
+export fn convert(s: str, to: Case, language: Language) -> String {
+    local out = String()
+    local list = words(s)
+    for word, i in list {
+        if i > 0 { out.append(separator(to)) }
+        write(&out, word.asStr(), to, i == 0, language)
+    }
+    return out
+}
+
+fn separator(to: Case) -> str {
+    switch to {
+        case Case.Camel, Case.Pascal { return "" }
+        case Case.Snake, Case.Constant { return "_" }
+        case Case.Kebab, Case.Train { return "-" }
+        case Case.Dot { return "." }
+        case Case.Path { return "/" }
+        default { return " " }
+    }
+}
+
+fn write(out: *String, word: str, to: Case, firstWord: bool, language: Language) {
+    local text = to == Case.Title || to == Case.Sentence
+    local capital = to == Case.Pascal || to == Case.Train || to == Case.Title ||
+        (to == Case.Camel && !firstWord) || (to == Case.Sentence && firstWord)
+    local at: usize = 0
+    while at < word.len {
+        local (cp, next) = codePointAt(word, at)
+        if text || !isApostrophe(cp) {
+            local up = to == Case.Constant || (capital && at == 0)
+            utf8PushChar(out, (up ? toUpper(cp, language) : toLower(cp, language)) as i32)
+        }
+        at = next
+    }
+}
+
+/// Whether `s` is already written in `case`.
+export fn isCase(s: str, is: Case) -> bool {
+    return s.len > 0 && convert(s, is).equals(s)
+}
+
+export fn camelCase(s: str) -> String { return convert(s, Case.Camel) }
+export fn pascalCase(s: str) -> String { return convert(s, Case.Pascal) }
+export fn snakeCase(s: str) -> String { return convert(s, Case.Snake) }
+export fn kebabCase(s: str) -> String { return convert(s, Case.Kebab) }
+export fn constantCase(s: str) -> String { return convert(s, Case.Constant) }
+export fn trainCase(s: str) -> String { return convert(s, Case.Train) }
+export fn dotCase(s: str) -> String { return convert(s, Case.Dot) }
+export fn pathCase(s: str) -> String { return convert(s, Case.Path) }
+export fn titleCase(s: str) -> String { return convert(s, Case.Title) }
+export fn sentenceCase(s: str) -> String { return convert(s, Case.Sentence) }
+
+/// Every letter of `s` in upper case, the rest unchanged.
+export fn upperCase(s: str) -> String { return upperCase(s, Language.Any) }
+
+export fn upperCase(s: str, language: Language) -> String {
+    return eachLetter(s, true, language)
+}
+
+/// Every letter of `s` in lower case, the rest unchanged.
+export fn lowerCase(s: str) -> String { return lowerCase(s, Language.Any) }
+
+export fn lowerCase(s: str, language: Language) -> String {
+    return eachLetter(s, false, language)
+}
+
+fn eachLetter(s: str, up: bool, language: Language) -> String {
+    local out = String()
+    local at: usize = 0
+    while at < s.len {
+        local (cp, next) = codePointAt(s, at)
+        if cp == 0xfffd { out.append(s[at..next]) }
+        else { utf8PushChar(&out, (up ? toUpper(cp, language) : toLower(cp, language)) as i32) }
+        at = next
+    }
+    return out
+}

@@ -1,0 +1,73 @@
+// Upper and lower case of single letters, in every alphabet that has the two.
+from "std" import utf8Decode
+from "table" import CaseRange, TO_UPPER, TO_LOWER
+
+/// Whose rules decide the case of `i`: in Turkish (and Azerbaijani) `i` and `İ` are a pair, and so are `ı` and `I`.
+export enum Language { Any, Turkish }
+
+/// The code point at `s[at..]` and the position after it; an invalid byte is U+FFFD.
+export fn codePointAt(s: str, at: usize) -> (u32, usize) {
+    local n: usize = 0
+    local cp = utf8Decode(s[at..].ptr, s.len - at, &n)
+    if cp < 0 || n == 0 { return (0xfffd as u32, at + 1) }
+    return (cp as u32, at + n)
+}
+
+export fn toUpper(cp: u32, language: Language) -> u32 {
+    if cp == b'i' as u32 && language == Language.Turkish { return 0x130 }
+    if cp < 0x80 { return cp >= 0x61 && cp <= 0x7a ? cp - 32 : cp }
+    return mapped(cp, TO_UPPER[..])
+}
+
+export fn toLower(cp: u32, language: Language) -> u32 {
+    if cp == b'I' as u32 && language == Language.Turkish { return 0x131 }
+    if cp < 0x80 { return cp >= 0x41 && cp <= 0x5a ? cp + 32 : cp }
+    return mapped(cp, TO_LOWER[..])
+}
+
+export fn isUpper(cp: u32) -> bool {
+    return toLower(cp, Language.Any) != cp
+}
+
+export fn isLower(cp: u32) -> bool {
+    return toUpper(cp, Language.Any) != cp || cp == 0xdf        // ß has no upper case form of one letter
+}
+
+fn mapped(cp: u32, ranges: []CaseRange) -> u32 {
+    local low: usize = 0
+    local high = ranges.len
+    while low < high {
+        local middle = (low + high) / 2
+        if ranges[middle].last < cp { low = middle + 1 } else { high = middle }
+    }
+    if low == ranges.len { return cp }
+    local range = ranges[low]
+    if cp < range.first || (cp - range.first) % range.step != 0 { return cp }
+    return (cp as i32 + range.delta) as u32
+}
+
+struct Range { first: u32, last: u32 }
+
+const SEPARATORS: [Range; 10] = [
+    Range { first: 0xd7, last: 0xd7 }, Range { first: 0xf7, last: 0xf7 },               // × ÷
+    Range { first: 0x2000, last: 0x206f }, Range { first: 0x2e00, last: 0x2e7f },       // spaces, dashes, quotes
+    Range { first: 0x3000, last: 0x3004 }, Range { first: 0x3008, last: 0x3020 },       // East Asian punctuation
+    Range { first: 0xff01, last: 0xff0f }, Range { first: 0xff1a, last: 0xff20 },       // and its full-width forms
+    Range { first: 0xfffd, last: 0xfffd }, Range { first: 0x1f000, last: 0x1faff }      // an invalid byte, emoji
+]
+
+/// Whether `cp` belongs to a word: a letter, a digit or a mark on one. Outside ASCII this is everything but spaces, punctuation
+/// and symbols.
+export fn isWord(cp: u32) -> bool {
+    if cp < 0x80 { return (cp >= 0x30 && cp <= 0x39) || isUpper(cp) || isLower(cp) }
+    if cp < 0xc0 { return cp == 0xaa || cp == 0xb5 || cp == 0xba }
+    if cp >= 0x20a0 && cp <= 0x2bff { return isUpper(cp) || isLower(cp) }      // currency, arrows and signs, but also Ⓐ
+    for range in SEPARATORS {
+        if cp >= range.first && cp <= range.last { return false }
+    }
+    return true
+}
+
+export fn isApostrophe(cp: u32) -> bool {
+    return cp == 0x27 || cp == 0x2019
+}

@@ -1,0 +1,5 @@
+[package]
+name = "xl-case"
+description = "Case conversion for names and text"
+
+[dependencies]

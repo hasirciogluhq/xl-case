@@ -1,0 +1,95 @@
+// Unit tests: splitting into words and writing them in every case.
+from "std" import String, Suite, T, suiteInit, test, suiteRun, expectEqStr, expectTrue, expectFalse
+from "../index" import Case, Language, words, convert, isCase, camelCase, pascalCase, snakeCase, kebabCase, constantCase
+from "../index" import trainCase, dotCase, pathCase, titleCase, sentenceCase, upperCase, lowerCase
+
+fn same(t: *T, got: String, want: str) {
+    expectEqStr(t, got.asStr(), want)
+}
+
+fn splits(t: *T, s: str, want: str) {
+    local out = String()
+    local list = words(s)
+    for word, i in list {
+        if i > 0 { out.push(b'|') }
+        out.append(word.asStr())
+    }
+    expectEqStr(t, out.asStr(), want)
+}
+
+fn splitting(t: *T) {
+    splits(t, "", "")
+    splits(t, " -_ ", "")
+    splits(t, "one", "one")
+    splits(t, "fooBar", "foo|Bar")
+    splits(t, "foo_bar-baz qux", "foo|bar|baz|qux")
+    splits(t, "__init__", "init")
+    splits(t, "parseHTTPUrl", "parse|HTTP|Url")
+    splits(t, "XMLHttpRequest", "XML|Http|Request")
+    splits(t, "userID", "user|ID")
+    splits(t, "HTML5Parser", "HTML5|Parser")
+    splits(t, "utf8Decode", "utf8|Decode")
+    splits(t, "SHA256", "SHA256")
+    splits(t, "3D model", "3D|model")
+    splits(t, "don't it’s 'quoted'", "don't|it’s|quoted")
+    splits(t, "çokGüzelŞey", "çok|Güzel|Şey")
+    splits(t, "ПриветМир", "Привет|Мир")
+    splits(t, "a→b “c”", "a|b|c")
+    splits(t, "a\xffb", "a|b")
+}
+
+fn every(t: *T) {
+    same(t, camelCase("Hello big_world"), "helloBigWorld")
+    same(t, pascalCase("Hello big_world"), "HelloBigWorld")
+    same(t, snakeCase("parseHTTPUrl"), "parse_http_url")
+    same(t, kebabCase("parseHTTPUrl"), "parse-http-url")
+    same(t, constantCase("maxLength"), "MAX_LENGTH")
+    same(t, trainCase("contentType"), "Content-Type")
+    same(t, dotCase("fooBar"), "foo.bar")
+    same(t, pathCase("fooBar"), "foo/bar")
+    same(t, titleCase("the_quick fox"), "The Quick Fox")
+    same(t, sentenceCase("theQuick fox"), "The quick fox")
+    same(t, camelCase(""), "")
+    same(t, snakeCase("don't stop"), "dont_stop")
+    same(t, titleCase("don't stop"), "Don't Stop")
+}
+
+fn languages(t: *T) {
+    same(t, convert("istanbul ILGAZ", Case.Title, Language.Turkish), "İstanbul Ilgaz")
+    same(t, convert("ISPARTA ili", Case.Kebab, Language.Turkish), "ısparta-ili")
+    same(t, titleCase("istanbul"), "Istanbul")
+    same(t, snakeCase("ÇokGüzelŞey"), "çok_güzel_şey")
+    same(t, upperCase("ığdır iğne", Language.Turkish), "IĞDIR İĞNE")
+    same(t, lowerCase("IĞDIR İĞNE", Language.Turkish), "ığdır iğne")
+    same(t, upperCase("straße, привет, αθήνα ÿ"), "STRAßE, ПРИВЕТ, ΑΘΉΝΑ Ÿ")
+    same(t, lowerCase("ŁÓDŹ, ПРИВЕТ, ΑΘΉΝΑ Ÿ İ"), "łódź, привет, αθήνα ÿ i")
+    same(t, upperCase("日本 a\xff"), "日本 A\xff")
+}
+
+fn checking(t: *T) {
+    expectTrue(t, isCase("foo_bar", Case.Snake))
+    expectTrue(t, isCase("fooBar", Case.Camel))
+    expectFalse(t, isCase("fooBar", Case.Snake))
+    expectFalse(t, isCase("foo__bar", Case.Snake))
+    expectFalse(t, isCase("", Case.Snake))
+}
+
+fn again(t: *T) {
+    // Every case but the two for text can be read back.
+    local first = snakeCase("oneTwo Three3 four")
+    for i in 0..8 {
+        local other = convert(first.asStr(), i as Case)
+        same(t, snakeCase(other.asStr()), first.asStr())
+    }
+}
+
+@entry fn main() -> i32 {
+    local s = Suite { }
+    suiteInit(&s)
+    test(&s, "words", splitting)
+    test(&s, "every case", every)
+    test(&s, "languages", languages)
+    test(&s, "isCase", checking)
+    test(&s, "back and forth", again)
+    return suiteRun(&s)
+}

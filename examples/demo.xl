@@ -1,6 +1,6 @@
 // The examples of README.md; test/demo.out holds what this prints.
 from "std" import println
-from "../index" import Case, Language, convert, words, isCase, camelCase, snakeCase, kebabCase, constantCase, titleCase, upperCase
+from "../src/index" import Case, Language, convert, words, isCase, camelCase, snakeCase, kebabCase, constantCase, titleCase, upperCase
 
 @entry fn main() -> i32 {
     println("{} {}", &camelCase("user_profile image"), &snakeCase("parseHTTPUrl"))

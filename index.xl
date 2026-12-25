@@ -1,0 +1,6 @@
+// xl-case: names and text in camelCase, snake_case, Title Case and the like, in every alphabet.
+export { Language } from "letters"
+export {
+    Case, words, convert, isCase, camelCase, pascalCase, snakeCase, kebabCase, constantCase, trainCase, dotCase, pathCase,
+    titleCase, sentenceCase, upperCase, lowerCase
+} from "case"
